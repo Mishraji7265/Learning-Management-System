@@ -1,0 +1,98 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+
+model User {
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  passwordHash  String
+  role          String    @default("STUDENT")
+  xp            Int       @default(0)
+  createdAt     DateTime  @default(now())
+  
+  // Relations
+  courses       Course[]      @relation("InstructorCourses")
+  enrollments   Enrollment[]
+  quizResults   QuizResult[]
+}
+
+model Course {
+  id            String    @id @default(uuid())
+  title         String
+  description   String?
+  instructorId  String
+  createdAt     DateTime  @default(now())
+
+  // Relations
+  instructor    User          @relation("InstructorCourses", fields: [instructorId], references: [id])
+  modules       Module[]
+  enrollments   Enrollment[]
+}
+
+model Module {
+  id          String    @id @default(uuid())
+  title       String
+  content     String?   // Video URL or PDF link
+  order       Int
+  courseId    String
+  
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  quizzes     Quiz[]
+}
+
+model Enrollment {
+  id          String    @id @default(uuid())
+  userId      String
+  courseId    String
+  progress    Float     @default(0.0) // 0 to 1
+  status      String    @default("ACTIVE") // ACTIVE, COMPLETED
+  enrolledAt  DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+}
+
+model Quiz {
+  id          String    @id @default(uuid())
+  title       String
+  moduleId    String
+  
+  module      Module    @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  questions   Question[]
+  results     QuizResult[]
+}
+
+model Question {
+  id              String    @id @default(uuid())
+  quizId          String
+  questionText    String
+  options         Json      // Array of options
+  correctAnswer   String
+  difficultyLevel Int       @default(1) // 1=Easy, 2=Medium, 3=Hard
+
+  quiz            Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+}
+
+model QuizResult {
+  id          String    @id @default(uuid())
+  userId      String
+  quizId      String
+  score       Float
+  responses   Json      // Stores history of adaptive responses
+  completedAt DateTime  @default(now())
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz        Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+}
